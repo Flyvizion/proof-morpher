@@ -1,0 +1,17 @@
+import Mathlib.Data.Nat.Prime.Basic
+import Mathlib.Data.Nat.Factorial.Basic
+
+theorem exists_infinite_primes_lean (n : ℕ) : ∃ p ≥ n, Nat.Prime p := by
+  let M := Nat.factorial n + 1
+  have hfact_pos : 0 < Nat.factorial n := Nat.factorial_pos n
+  have hM : M ≠ 1 := Nat.ne_of_gt (Nat.succ_lt_succ hfact_pos)
+  let p := Nat.minFac M
+  have hp : Nat.Prime p := Nat.minFac_prime hM
+  have hpM : p ∣ M := Nat.minFac_dvd M
+  have hp0 : 0 < p := Nat.Prime.pos hp
+  by_contra h_not
+  push_neg at h_not
+  have h_le : p ≤ n := Nat.le_of_lt h_not
+  have hpf : p ∣ Nat.factorial n := Nat.dvd_factorial hp0 h_le
+  have hp1 : p ∣ 1 := (Nat.dvd_add_right hpf).mp hpM
+  exact Nat.Prime.not_dvd_one hp hp1

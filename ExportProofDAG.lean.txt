@@ -1,0 +1,118 @@
+import Lean
+
+open Lean Elab Command Meta
+
+namespace ProofMorpher
+
+structure StepNode where
+  id          : Nat
+  label       : String
+  description : String
+  tacticState : String
+  isKey       : Bool
+  isContra    : Bool
+  depth       : Nat
+  deps        : Array Nat
+  deriving ToJson
+
+structure ProofExport where
+  theoremName      : String
+  blueprintSummary : String
+  nodes            : Array StepNode
+  deriving ToJson
+
+/-- Recursively collects TacticInfo nodes with ground-truth goalsBefore/After -/
+partial def collectTactics (t : InfoTree) (acc : Array TacticInfo) :
+    Array TacticInfo :=
+  match t with
+  | .context _ child => collectTactics child acc
+  | .node info children =>
+    let acc' := match info with
+      | .ofTacticInfo ti => acc.push ti
+      | _ => acc
+    children.foldl (fun a c => collectTactics c a) acc'
+  | .hole _ => acc
+
+/-- Extracts hypothesis names present in a MetaM goal context -/
+def getGoalHyps (ci : ContextInfo) (mvarId : MVarId) : IO (Array String) := do
+  ci.runMetaM {} do
+    match (← getMCtx).findDecl? mvarId with
+    | none => return #[]
+    | some ldecl =>
+      let mut names := #[]
+      for d in ldecl.lctx do
+        if !d.isImplementationDetail then
+          names := names.push d.userName.toString
+      return names
+
+/-- Format ground-truth goalsBefore -> goalsAfter as a readable tactic state -/
+def formatState (ci : ContextInfo) (ti : TacticInfo) : IO String := do
+  let fmtGoals (gs : List MVarId) : IO String := do
+    if gs.isEmpty then return "Goals: 0 (Closed)"
+    let mut parts := #[]
+    for g in gs do
+      let s ← ci.runMetaM {} (Meta.ppGoal g)
+      parts := parts.push s.pretty
+    return String.intercalate "\n---\n" parts.toList
+  let beforeStr ← fmtGoals ti.goalsBefore
+  let afterStr  ← fmtGoals ti.goalsAfter
+  return s!"[BEFORE]\n{beforeStr}\n\n[AFTER]\n{afterStr}"
+
+/-- Command: `#export_dag theorem_name` writes `theorem_name.dag.json` -/
+elab "#export_dag " id:ident : command => do
+  let thmName := id.getId.toString
+  let trees ← getInfoTrees
+  let mut tactics := #[]
+  for tree in trees do
+    tactics := collectTactics tree tactics
+  let mut nodes : Array StepNode := #[]
+  let mut hypProducer : Std.HashMap String Nat := {}
+  let mut idx := 0
+  for ti in tactics do
+    let stxStr := ti.stx.prettyPrint.pretty.trim
+    if stxStr.isEmpty || stxStr.startsWith "by" then continue
+    let ci : ContextInfo := {
+      env := ← getEnv, mctx := ti.mctxBefore, lctx := {},
+      options := ← getOptions, ngen := ← getNGen
+    }
+    let stateStr ← liftIO <| formatState ci ti
+    let isContra := stxStr.containsSubstr "by_contra" ||
+                    stxStr.containsSubstr "exfalso" ||
+                    stateStr.containsSubstr "⊢ False"
+    let isKey := stxStr.startsWith "have " || stxStr.startsWith "let " ||
+                 stxStr.startsWith "obtain " || stxStr.startsWith "induction " ||
+                 stxStr.startsWith "cases " || isContra
+    -- Match dependencies from hypotheses introduced in earlier steps
+    let mut deps : Array Nat := #[]
+    for (hName, prodId) in hypProducer.toList do
+      if stxStr.containsSubstr hName && prodId < idx then
+        if !deps.contains prodId then deps := deps.push prodId
+    if deps.isEmpty && idx > 0 then deps := #[idx - 1]
+    -- Record any new hypotheses that appeared in goalsAfter
+    if let some gAfter := ti.goalsAfter.head? then
+      let hypsAfter ← liftIO <| getGoalHyps ci gAfter
+      for h in hypsAfter do
+        if !hypProducer.contains h then
+          hypProducer := hypProducer.insert h idx
+    nodes := nodes.push {
+      id := idx
+      label := (stxStr.take 42).toString
+      description := stxStr
+      tacticState := stateStr
+      isKey := isKey
+      isContra := isContra
+      depth := 0
+      deps := deps
+    }
+    idx := idx + 1
+  let exportObj : ProofExport := {
+    theoremName := thmName
+    blueprintSummary :=
+      s!"Compiler-verified InfoTree export for {thmName} ({nodes.size} steps)."
+    nodes := nodes
+  }
+  let outPath := System.FilePath.mk s!"{thmName}.dag.json"
+  liftIO <| IO.FS.writeFile outPath (toJson exportObj).pretty
+  logInfo m!"Exported {nodes.size} ground-truth tactic nodes to {outPath}"
+
+end ProofMorpher

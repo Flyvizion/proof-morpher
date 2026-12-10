@@ -1,0 +1,36 @@
+import Mathlib.NumberTheory.LSeries.RiemannZeta
+import Mathlib.NumberTheory.EulerProduct.Basic
+
+open Complex Set Filter Topology
+
+theorem riemannZeta_core_properties (s : ℂ) (hs : 1 < s.re) :
+    riemannZeta s ≠ 0 ∧
+    (∀ n : ℕ, s ≠ -2 * (n + 1) →
+      riemannZeta (1 - s) = 2 * (2 * Real.pi) ^ (-s) *
+      Complex.cos (Real.pi * s / 2) * Complex.Gamma s * riemannZeta s) := by
+  have hs0 : s ≠ 0 := by
+    intro h
+    rw [h, zero_re] at hs
+    linarith
+  have hs1 : s ≠ 1 := by
+    intro h
+    rw [h, one_re] at hs
+    linarith
+  have hGamma : Complex.Gammaℝ s ≠ 0 :=
+    Complex.Gammaℝ_ne_zero_of_re_pos (zero_lt_one.trans hs)
+  have hdef : riemannZeta s = completedRiemannZeta s / Complex.Gammaℝ s :=
+    riemannZeta_def_of_ne_zero hs0
+  have heuler : HasProd (fun p : Nat.Primes => (1 - (p : ℂ) ^ (-s))⁻¹) (riemannZeta s) :=
+    riemannZeta_eulerProduct_hasProd hs
+  have hne_zero : riemannZeta s ≠ 0 := by
+    by_contra hzero
+    have hprod_zero := hzero ▸ heuler
+    exact riemannZeta_ne_zero_of_one_lt_re hs hzero
+  have hfunc : ∀ n : ℕ, s ≠ -2 * (n + 1) →
+      riemannZeta (1 - s) = 2 * (2 * Real.pi) ^ (-s) *
+      Complex.cos (Real.pi * s / 2) * Complex.Gamma s * riemannZeta s := by
+    intro n hn
+    have hcomp := completedRiemannZeta_one_sub s
+    rw [riemannZeta_def_of_ne_zero hs0]
+    exact riemannZeta_one_sub hs0 (fun m => by exact hn m)
+  exact ⟨hne_zero, hfunc⟩
