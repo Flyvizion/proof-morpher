@@ -1,3 +1,4 @@
+### 🚀 [Click Here to Launch Live Interactive 3D App](https://flyvizion.github.io/proof-morpher/)
 # proof-morpher
 Zero-dependency 3D topological DAG observatory for auditing Lean 4 proofs, AI reasoning traces, and structured workflows.
 
