@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>ProofMorpher v1.0 — 3D Logic & Agent Observatory</title>
+  <style>
+    body {
+      margin: 0; background: #090d14; color: #f8fafc; overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .glass-tray {
+      background: rgba(13, 17, 23, 0.78) !important;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .glass-tray::-webkit-scrollbar { width: 6px; height: 6px; }
+    .glass-tray::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3); border-radius: 3px;
+    }
+    button {
+      border-radius: 6px !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    button:hover {
+      border-color: rgba(56, 189, 248, 0.75) !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.28);
+      transform: translateY(-0.5px);
+    }
+    #tacticBox, #codeList, #stepLabel, #brightVal {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div id="leftTray" class="glass-tray"
+    style="position:absolute;top:14px;left:14px;background:#131824;
+    padding:12px;border-radius:10px;border:1px solid #1e293b;width:345px;
+    max-height:calc(100vh - 28px);overflow-y:auto;">
+    <button id="lensBtn" style="padding:6px 9px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Lens</button>
+    <button id="pauseBtn" style="padding:6px 9px;background:#0f766e;color:#fff;font-weight:600;cursor:pointer;">Pause</button>
+    <button id="codeBtn" style="padding:6px 9px;background:#7c3aed;color:#fff;font-weight:600;cursor:pointer;">Lean</button>
+    <button id="paperBtn" style="padding:6px 9px;background:#e2e8f0;color:#0f172a;font-weight:600;cursor:pointer;">Paper</button>
+    <button id="resetBtn" style="padding:6px 9px;background:#334155;color:#fff;cursor:pointer;">Reset</button>
+    <button id="fxBtn" style="padding:6px 9px;background:#0284c7;color:#fff;font-weight:600;cursor:pointer;">FX: On</button>
+    <button id="loadBtn" style="padding:6px 9px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Load Proof</button>
+    <button id="stressBtn" style="padding:6px 9px;background:#d97706;color:#fff;font-weight:600;cursor:pointer;">350-Node Test</button>
+    <button id="debateBtn" style="padding:6px 9px;background:#0891b2;color:#fff;font-weight:600;cursor:pointer;">2-AI Debate</button>
+    <button id="notesToggleBtn" style="padding:6px 9px;background:#0d9488;color:#fff;font-weight:600;cursor:pointer;">Paste Notes</button>
+    <button id="echoToggleBtn" style="padding:6px 9px;background:#334155;color:#fff;font-weight:600;cursor:pointer;">Echoes &amp; Bridges: Off</button>
+    <button id="collapseBtn" style="padding:6px 9px;background:#9333ea;color:#fff;font-weight:600;cursor:pointer;">Collapse: Off</button>
+    <button id="hideLeftBtn" style="padding:6px 9px;background:#475569;color:#fff;font-weight:600;cursor:pointer;">Hide</button>
+    <input id="fileInput" type="file" accept=".json,.geojson,.lean,.txt,.md" style="display:none;" />
+
+    <div id="notesBox"
+      style="display:none;margin-top:7px;padding:7px;background:#090c12;
+      border:1px solid #1e293b;border-radius:6px;">
+      <textarea id="notesInput" rows="4"
+        placeholder="- Main Milestone&#10;  - Sub-task&#10;    - // detail note"
+        style="width:96%;background:#020617;color:#f8fafc;
+        border:1px solid #334155;border-radius:5px;font-size:11px;
+        font-family:ui-monospace,monospace;outline:none;"></textarea>
+      <button id="visNotesBtn"
+        style="margin-top:5px;padding:5px 10px;background:#059669;
+        color:#fff;font-weight:600;font-size:11px;cursor:pointer;">
+        Visualize Notes
+      </button>
+    </div>
+
+    <div id="echoPanel"
+      style="display:none;margin-top:7px;padding:7px;background:#090c12;
+      border:1px solid #f59e0b;border-radius:6px;font-size:11px;">
+      <div id="echoStats" style="color:#fbbf24;font-weight:700;">
+        Bridges: 0 | Echo Clusters: 0
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:5px;
+        font-size:10.5px;color:#cbd5e1;">
+        <span>Glow:</span>
+        <input id="echoSlider" type="range" min="0.1" max="1.0" step="0.05"
+          value="0.9" style="flex:1;cursor:pointer;" />
+        <span id="echoVal" style="color:#fbbf24;min-width:28px;">90%</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:5px;">
+        <button id="cycleEchoBtn"
+          style="flex:1;padding:4px 7px;background:#1e293b;color:#38bdf8;
+          font-size:10.5px;font-weight:600;cursor:pointer;">
+          Cycle Cluster
+        </button>
+        <button id="hopEchoBtn"
+          style="flex:1;padding:4px 7px;background:#d97706;color:#fff;
+          font-size:10.5px;font-weight:600;cursor:pointer;">
+          Fly Next Echo
+        </button>
+      </div>
+    </div>
+
+    <input id="searchBox" type="text"
+      placeholder="Search lemmas or tactics (e.g. dvd, pillar_120)..."
+      style="width:94%;margin-top:8px;padding:6px 8px;background:#020617;
+      color:#ffffff;border:1px solid #38bdf8;border-radius:6px;
+      font-size:12px;outline:none;" />
+
+    <div style="display:flex;align-items:center;gap:8px;margin-top:6px;
+      font-size:11px;color:#94a3b8;">
+      <span>Brightness:</span>
+      <input id="brightSlider" type="range" min="0.4" max="2.2" step="0.1"
+        value="1.0" style="flex:1;cursor:pointer;" />
+      <span id="brightVal" style="color:#38bdf8;min-width:28px;">1.0x</span>
+    </div>
+
+    <div id="lensName" style="font-size:11px;font-weight:700;color:#38bdf8;margin-top:9px;">
+      [ANALYTICAL] 1/5: SPRING-MASS FORCE-DIRECTED TOPOLOGY
+    </div>
+    <div id="lensHint" style="font-size:11px;font-style:italic;color:#94a3b8;margin-top:2px;">
+      Real Coulomb repulsion + Hooke springs: coupled sub-proofs cluster and long-range bridges stretch visibly
+    </div>
+    <details open
+      style="margin-top:7px;padding:6px 8px;background:#090c12;
+      border:1px solid #1e293b;border-radius:6px;font-size:10.5px;">
+      <summary style="cursor:pointer;font-weight:700;color:#e2e8f0;outline:none;">
+        Visual Key ▾ (Plain-English Guide)
+      </summary>
+      <div style="margin-top:5px;display:grid;gap:3px;color:#cbd5e1;">
+        <div><span style="color:#f59e0b;">■</span>
+          <b>Gold / Glowing:</b> Load-bearing Pillar Lemmas</div>
+        <div><span style="color:#38bdf8;">■</span>
+          <b>Cyan / Blue:</b> Starting Axioms &amp; Given Facts</div>
+        <div><span style="color:#ef4444;">■</span>
+          <b>Bright Red/Green Apex:</b> Final Goal (Q.E.D.)</div>
+        <div><span style="color:#64748b;">•</span>
+          <b>Small Dim Dots:</b> Routine helper steps (hidden in Collapse)</div>
+        <div><span style="color:#f472b6;">■</span>
+          <b>Pink / Purple (Cut Mirror):</b> Contradiction (⊢ False)</div>
+        <div><span style="color:#a855f7;">━</span>
+          <b>Thick Purple (×N):</b> Bundle of N hidden steps</div>
+        <div><span style="color:#f59e0b;">╌</span>
+          <b>Dashed Amber Arcs:</b> Long-range theorem jumps</div>
+        <div><span style="color:#ffffff;">✦</span>
+          <b>Bright Pulse:</b> Active logic flow step-by-step</div>
+      </div>
+    </details>
+
+    <div id="infoTitle" style="font-size:15px;font-weight:700;margin:6px 0 3px;">
+      Mathlib: Nat.exists_infinite_primes
+    </div>
+    <div id="infoDesc" style="font-size:12px;color:#cbd5e1;">
+      Click any node to trace ancestors + descendants, or use Play Pulse.
+    </div>
+    <div id="tacticBox"
+      style="margin-top:7px;padding:7px;background:#090c12;
+      border:1px solid #1e293b;border-radius:6px;font-size:11px;color:#7dd3fc;">
+      n : ℕ ⊢ ∃ p ≥ n, Nat.Prime p
+    </div>
+  </div>
+
+  <button id="showLeftBtn"
+    style="display:none;position:absolute;top:14px;left:14px;padding:7px 11px;
+    background:#131824;color:#38bdf8;border:1px solid #38bdf8;
+    border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;">
+    Controls ▸
+  </button>
+  <div id="codeTray" class="glass-tray"
+    style="position:absolute;top:14px;right:14px;width:300px;max-height:54vh;
+    overflow-y:auto;background:#131824;padding:12px;border-radius:10px;
+    border:1px solid #1e293b;font-family:monospace;font-size:11px;">
+    <div id="rightHeader" style="font-family:sans-serif;font-size:11px;
+      font-weight:700;color:#c084fc;margin-bottom:6px;">
+      LEAN 4 PROOF TRACE (CLICK LINE TO SYNC)
+    </div>
+    <div id="codeList"></div>
+  </div>
+
+    <div id="paperTray" class="glass-tray"
+    style="position:absolute;bottom:64px;left:50%;transform:translateX(-50%);
+    width:620px;max-width:90vw;background:rgba(15,23,42,0.92);
+    color:#e2e8f0;padding:12px 18px;border-radius:10px;
+    border:1px solid #334155;box-shadow:0 10px 25px rgba(0,0,0,0.65);
+    font-family:Georgia,serif;font-size:13.5px;line-height:1.45;">
+    <div id="bottomHeader" style="font-family:sans-serif;font-size:10px;
+      font-weight:700;color:#38bdf8;text-transform:uppercase;
+      letter-spacing:0.06em;margin-bottom:4px;">
+      Human-Readable Blueprint / Paper View
+    </div>
+
+    <div id="paperText">
+      <strong>Theorem (Euclid):</strong> For every natural number <em>n</em>,
+      there exists a prime number <em>p ≥ n</em>.
+      <strong>Proof:</strong> Let <em>M = n! + 1</em>. Since <em>n! &gt; 0</em>,
+      <em>M ≠ 1</em>, so <em>M</em> has a smallest prime factor <em>p</em>.
+      If <em>p &lt; n</em>, then <em>p ∣ n!</em> and <em>p ∣ n! + 1</em>,
+      forcing <em>p ∣ 1</em>, a contradiction. Thus <em>p ≥ n</em>. ∎
+    </div>
+  </div>
+
+  <div class="glass-tray"
+    style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+    background:#131824;padding:8px 12px;border-radius:10px;
+    border:1px solid #1e293b;display:flex;align-items:center;gap:8px;
+    width:520px;max-width:94vw;">
+    <button id="playBtn"
+      style="padding:5px 9px;background:#2563eb;color:#fff;border:none;
+      border-radius:6px;font-weight:600;cursor:pointer;font-size:11px;">
+      Play Pulse
+    </button>
+    <button id="flyBtn"
+      style="padding:5px 9px;background:#0d9488;color:#fff;border:none;
+      border-radius:6px;font-weight:600;cursor:pointer;font-size:11px;">
+      Fly Path
+    </button>
+    <button id="prevBtn" title="Previous Step ([)"
+      style="padding:5px 8px;background:#1e293b;color:#e2e8f0;border:none;
+      border-radius:6px;font-weight:700;cursor:pointer;font-size:11px;">
+      ◀
+    </button>
+    <button id="nextBtn" title="Next Step (])"
+      style="padding:5px 8px;background:#1e293b;color:#e2e8f0;border:none;
+      border-radius:6px;font-weight:700;cursor:pointer;font-size:11px;">
+      ▶
+    </button>
+    <input id="scrubber" type="range" min="0" max="21" value="21"
+      style="flex:1;cursor:pointer;" />
+    <span id="stepLabel"
+      style="font-size:12px;font-weight:700;color:#38bdf8;min-width:44px;">
+      22/22
+    </span>
+  </div>
+  <canvas id="c"></canvas>
+
+
+  <script>
+    const c = document.getElementById("c"), ctx = c.getContext("2d");
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const blocks = Array.of(
+      { id:0, name:"Def: n : ℕ", desc:"Input natural number n.", color:"#38bdf8", isKey:true, d:0, ma:0, sa:0.2, reuse:4, deps:Array.of(), tactic:"n : ℕ ⊢ ∃ p ≥ n, Prime p" },
+      { id:1, name:"Def: M = n! + 1", desc:"Construct M = factorial(n) + 1.", color:"#f59e0b", isKey:true, d:1, ma:0, sa:0.6, reuse:5, deps:Array.of(0), tactic:"M := n! + 1 ⊢ ∃ p ≥ n, Prime p" },
+      { id:2, name:"Lemma: n! > 0", desc:"Factorial of any natural number is positive.", color:"#94a3b8", isKey:false, d:1, ma:0, sa:-0.3, reuse:2, deps:Array.of(0), tactic:"h0 : 0 < n! ⊢ ∃ p ≥ n, Prime p" },
+      { id:3, name:"Fact: n! ≥ 1", desc:"Rewrite positivity as 1 ≤ n!.", color:"#94a3b8", isKey:false, d:2, ma:0, sa:-0.4, reuse:2, deps:Array.of(2), tactic:"h1 : 1 ≤ n! ⊢ ∃ p ≥ n, Prime p" },
+      { id:4, name:"Step: M ≥ 2", desc:"Adding 1 yields 2 ≤ n! + 1 = M.", color:"#94a3b8", isKey:false, d:2, ma:0, sa:0.4, reuse:2, deps:Array.of(1,3), tactic:"h2 : 2 ≤ M ⊢ ∃ p ≥ n, Prime p" },
+      { id:5, name:"Lemma: M ≠ 1", desc:"Since M ≥ 2, M cannot equal 1.", color:"#f59e0b", isKey:true, d:3, ma:0, sa:0.8, reuse:4, deps:Array.of(4), tactic:"hM : M ≠ 1 ⊢ ∃ p ≥ n, Prime p" },
+      { id:6, name:"Import: minFac_prime", desc:"Mathlib theorem: any M ≠ 1 has a prime factor.", color:"#38bdf8", isKey:true, d:3, ma:2.09, sa:1.8, reuse:3, deps:Array.of(), tactic:"∀ {M}, M ≠ 1 → Prime (minFac M)" },
+      { id:7, name:"Let p = minFac M", desc:"Define p as the smallest prime factor of M.", color:"#f59e0b", isKey:true, d:4, ma:2.09, sa:2.1, reuse:5, deps:Array.of(5,6), tactic:"p := minFac M ⊢ ∃ p ≥ n, Prime p" },
+      { id:8, name:"Fact: Prime p", desc:"Conclude p is prime from M ≠ 1.", color:"#94a3b8", isKey:false, d:4, ma:2.09, sa:2.5, reuse:3, deps:Array.of(7), tactic:"hp : Prime p ⊢ ∃ p ≥ n, Prime p" },
+      { id:9, name:"Fact: p ∣ M", desc:"By definition, minFac M divides M.", color:"#f59e0b", isKey:true, d:4, ma:2.09, sa:1.6, reuse:4, deps:Array.of(7), tactic:"hdvdM : p ∣ M ⊢ ∃ p ≥ n, Prime p" },
+      { id:10, name:"Goal Split: p ≥ n", desc:"It remains to prove p ≥ n.", color:"#94a3b8", isKey:false, d:5, ma:2.09, sa:2.0, reuse:2, deps:Array.of(8), tactic:"hp : Prime p ⊢ p ≥ n" },
+      { id:11, name:"Assume: ¬(p ≥ n)", desc:"Start proof by contradiction: suppose p < n.", color:"#a855f7", isKey:true, isContra:true, d:5, ma:4.19, sa:3.9, reuse:3, deps:Array.of(10), tactic:"hlt : p < n ⊢ False" },
+      { id:12, name:"Fact: p > 0", desc:"Every prime is strictly positive.", color:"#94a3b8", isKey:false, isContra:true, d:5, ma:4.19, sa:4.3, reuse:2, deps:Array.of(8), tactic:"hpos : 0 < p, hlt : p < n ⊢ False" },
+      { id:13, name:"Bounds: 0 < p ≤ n", desc:"Combine 0 < p and p < n into 0 < p ≤ n.", color:"#94a3b8", isKey:false, isContra:true, d:6, ma:4.19, sa:4.6, reuse:2, deps:Array.of(11,12), tactic:"hb : 0 < p ∧ p ≤ n ⊢ False" },
+      { id:14, name:"Import: dvd_factorial", desc:"Mathlib: 0 < p ≤ n implies p ∣ n!.", color:"#38bdf8", isKey:true, isContra:true, d:5, ma:4.19, sa:3.6, reuse:3, deps:Array.of(), tactic:"0 < p → p ≤ n → p ∣ n!" },
+      { id:15, name:"Step: p ∣ n!", desc:"Apply dvd_factorial to get p ∣ n!.", color:"#f59e0b", isContra:true, isKey:true, d:6, ma:4.19, sa:4.0, reuse:4, deps:Array.of(13,14), tactic:"hdvdF : p ∣ n! ⊢ False" },
+      { id:16, name:"Expand: p ∣ n! + 1", desc:"Rewrite p ∣ M as p ∣ n! + 1.", color:"#94a3b8", isContra:true, isKey:false, d:6, ma:4.19, sa:4.4, reuse:2, deps:Array.of(9), tactic:"hdvdM : p ∣ n! + 1 ⊢ False" },
+      { id:17, name:"Import: dvd_add_right", desc:"Mathlib: p ∣ a and p ∣ a + b implies p ∣ b.", color:"#38bdf8", isContra:true, isKey:false, d:6, ma:4.19, sa:4.8, reuse:2, deps:Array.of(), tactic:"p ∣ a → p ∣ a + b → p ∣ b" },
+      { id:18, name:"Step: p ∣ 1", desc:"Subtracting p ∣ n! from p ∣ n! + 1 leaves p ∣ 1.", color:"#f59e0b", isContra:true, isKey:true, d:6, ma:4.19, sa:4.2, reuse:3, deps:Array.of(15,16,17), tactic:"hdvd1 : p ∣ 1 ⊢ False" },
+      { id:19, name:"Contra: Prime.not_dvd_one", desc:"A prime cannot divide 1; contradiction reached!", color:"#a855f7", isContra:true, isKey:true, d:6, ma:4.19, sa:4.5, reuse:2, deps:Array.of(8,18), tactic:"⊢ False" },
+      { id:20, name:"Conclude: p ≥ n", desc:"By contradiction, p ≥ n holds.", color:"#f59e0b", isKey:true, d:7, ma:2.09, sa:2.2, reuse:2, deps:Array.of(19), tactic:"hp : Prime p, hge : p ≥ n ⊢ ∃ p ≥ n, Prime p" },
+      { id:21, name:"Q.E.D. (exists_infinite_primes)", desc:"Witness p satisfies Prime p ∧ p ≥ n. Proof complete.", color:"#ef4444", isKey:true, d:7, ma:0, sa:0, reuse:0, deps:Array.of(8,20), tactic:"Goals: 0 (Proof Complete)" }
+    );
+    function computeCommunities() {
+      const N = blocks.length;
+      if (!N) return;
+      const comm = blocks.map((_, i) => i % 3);
+      for (let pass = 0; pass < 4; pass++) {
+        blocks.forEach((b, i) => {
+          const votes = new Map();
+          b.deps.forEach(d => {
+            if (d >= 0 && d < N) {
+              const c = comm[d];
+              votes.set(c, (votes.get(c) || 0) + 1);
+            }
+          });
+          let best = comm[i], bestN = 0;
+          votes.forEach((cnt, c) => {
+            if (cnt > bestN) { bestN = cnt; best = c; }
+          });
+          comm[i] = best;
+        });
+      }
+      const angles = Array.of(0, 2.094, 4.189);
+      blocks.forEach((b, i) => { b.ma = angles.at(comm[i] % 3); });
+    }
+
+    const lenses = Array.of(
+      {
+        name: "[ANALYTICAL] 1/5: SPRING-MASS FORCE-DIRECTED TOPOLOGY",
+        hint: "Real Coulomb repulsion + Hooke springs: coupled sub-proofs cluster and long-range bridges stretch visibly",
+        shape: "tet", spring: true,
+        pos: b => ({
+          x: Math.cos(b.ma + b.sa * 0.25) * (60 + b.d * 20),
+          y: 165 - b.d * 48,
+          z: Math.sin(b.ma + b.sa * 0.25) * (60 + b.d * 20)
+        })
+      },
+      {
+        name: "[ANALYTICAL] 2/5: TOPOLOGICAL DEPTH × BOTTLENECK IMPACT",
+        hint: "Y = topological depth; radial distance = downstream risk (high-impact hinge lemmas pull toward core)",
+        shape: "tet", ball: true,
+        pos: b => {
+          const isEnd = b.id === blocks.length - 1;
+          const impact = Math.min(1, b.reuse / 5);
+          const rad = isEnd ? 0 : (195 - impact * 120) * (1 - b.d / 9);
+          const ang = b.ma + b.sa * 0.4;
+          return {
+            x: Math.cos(ang) * rad,
+            y: 175 - b.d * 50,
+            z: Math.sin(ang) * rad
+          };
+        }
+      },
+      {
+        name: "[ANALYTICAL] 3/5: SPECTRAL REUSE & DEAD-END RINGS",
+        hint: "Concentric rings by fan-out reuse: dead-end steps sit on the outer rim; core pillars sit at center",
+        shape: "cube",
+        pos: b => {
+          const isEnd = b.id === blocks.length - 1;
+          const ringR = isEnd ? 0 : Math.max(35, 210 - Math.min(5, b.reuse) * 34);
+          const ang = b.ma + (b.id / Math.max(1, blocks.length)) * 6.283;
+          return {
+            x: Math.cos(ang) * ringR,
+            y: 155 - b.d * 44,
+            z: Math.sin(ang) * ringR
+          };
+        }
+      },
+      {
+        name: "[ANALYTICAL] 4/5: MODULE & INDUCTIVE DEPTH TORUS",
+        hint: "Major ring = detected proof community; minor cross-section = topological depth (exposes cross-module jumps)",
+        shape: "tet", torus: true,
+        pos: b => {
+          const u = b.ma + (b.id * (6.283 / Math.max(22, blocks.length))) * 0.35;
+          const v = (b.d / 7) * 6.283, R = 160, r = 65;
+          return {
+            x: (R + r * Math.cos(v)) * Math.cos(u),
+            y: r * Math.sin(v),
+            z: (R + r * Math.cos(v)) * Math.sin(u)
+          };
+        }
+      },
+      {
+        name: "[ANALYTICAL] 5/5: CONTRAPOSITIVE / POLARITY CUT MIRROR",
+        hint: "Splits constructive derivations (-X) from contradiction / ⊢ False blocks (+X); Z = reuse weight",
+        shape: "tet", mirror: true,
+        pos: b => {
+          if (b.id === blocks.length - 1) return { x: 0, y: -170, z: 0 };
+          const isContra = b.isContra || b.tactic.includes("False");
+          const side = isContra ? 1 : -1;
+          return {
+            x: side * (65 + b.d * 22),
+            y: 150 - b.d * 46,
+            z: Math.sin(b.sa) * 95 + (Math.min(4, b.reuse) - 2) * 24
+          };
+        }
+      }
+    );
+    let li=0, paused=false, playing=false, maxStep=21, pulse=0, activeSet=null;
+    let rotY=0.4, rotX=0.22, camZ=410, camX=0, camY=-75, tCamX=0, tCamY=-75, tCamZ=410, drag=false, moved=false, lx=0, ly=0, list=Array.of();
+    let fx = true;
+    let bright = 1.0;
+    document.getElementById("brightSlider").oninput = e => {
+      bright = +e.target.value;
+      document.getElementById("brightVal").textContent = bright.toFixed(1) + "x";
+    };
+    let tourMode = false;
+    function setTour(on) {
+      tourMode = on;
+      const btn = document.getElementById("flyBtn");
+      btn.textContent = tourMode ? "Exit Tour" : "Fly Path";
+      btn.style.background = tourMode ? "#e11d48" : "#0d9488";
+      if (tourMode) flyToTourStep(maxStep);
+    }
+
+    function flyToTourStep(i) {
+      const curB = blocks.at(i);
+      const nextB = blocks.at(Math.min(blocks.length - 1, i + 1));
+      if (!curB) return;
+      const aimX = (curB.tx * 0.65 + nextB.tx * 0.35);
+      const aimY = (curB.ty * 0.65 + nextB.ty * 0.35);
+      const aimZ = (curB.tz * 0.65 + nextB.tz * 0.35);
+      const cy = Math.cos(rotY), sy = Math.sin(rotY);
+      const cx = Math.cos(rotX), sx = Math.sin(rotX);
+      const x1 = aimX * cy - aimZ * sy;
+      const z1 = aimZ * cy + aimX * sy;
+      const y2 = aimY * cx - z1 * sx;
+      const z2 = z1 * cx + aimY * sx;
+      tCamX = -x1;
+      tCamY = -y2 - 22;
+      tCamZ = Math.max(95, 210 - z2);
+    }
+    document.getElementById("fxBtn").onclick = () => { fx = !fx; document.getElementById("fxBtn").textContent = fx ? "FX: On" : "FX: Off"; };
+    let collapsed = false;
+    document.getElementById("collapseBtn").onclick = () => { collapsed = !collapsed; document.getElementById("collapseBtn").textContent = collapsed ? "Collapse: On" : "Collapse: Off"; };
+    document.getElementById("searchBox").oninput = e => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) { activeSet = null; return; }
+      const hits = blocks.filter(b => b.name.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q) || b.tactic.toLowerCase().includes(q));
+      if (!hits.length) { activeSet = new Set(); return; }
+      activeSet = new Set(hits.map(h => h.id));
+      hits.forEach(h => h.deps.forEach(d => activeSet.add(d)));
+      selectStep(hits.at(hits.length - 1).id);
+    };
+    document.getElementById("searchBox").onkeydown = e => {
+      if (e.key === "Enter" && activeSet && activeSet.size > 0) {
+        const firstId = activeSet.values().next().value;
+        e.target.blur(); focusNode(firstId);
+      }
+    };
+        let defaultPaper = document.getElementById("paperText").innerHTML;
+        let isAgentMode = false;
+        let echoMode = false, echoClusters = Array.of(), bridgeSet = new Set();
+        let echoGlow = 0.9;
+        let activeClusterIdx = 0, activeEchoPtr = 0;
+
+    function parseIndentedTextToGraph(rawText, fname) {
+      const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
+      const stack = Array.of(), nodes = Array.of();
+      lines.forEach((line, idx) => {
+        const clean = line.replace(/\t/g, "  ");
+        const indent = clean.match(/^ */)[0].length;
+        const text = clean.trim().replace(/^([-*+•]|\d+[.)])\s+/, "");
+        while (stack.length && stack.at(stack.length - 1).indent >= indent) {
+          stack.pop();
+        }
+        const parent = stack.length ? stack.at(stack.length - 1) : null;
+        const depth = stack.length;
+        const isNote = /^(\/\/|note:|#)/i.test(text);
+        const implicit = depth >= 2 || isNote;
+        const deps = parent ? Array.of(parent.id) : Array.of();
+        nodes.push({
+          label: text.slice(0, 34), description: text,
+          color: implicit ? "#a855f7" : (depth === 0 ? "#f59e0b" : "#38bdf8"),
+          isKey: !implicit, depth: Math.min(7, depth),
+          moduleAngle: (depth % 3) * 2.09, subAngle: (idx % 7) * 0.85,
+          reuseCount: depth === 0 ? 4 : (implicit ? 1 : 2),
+          deps, tacticState: "Indent: " + indent + "sp | Depth: " + depth +
+            (implicit ? " (Implicit Detail)" : " (Pearl Milestone)")
+        });
+        stack.push({ id: idx, indent });
+      });
+      return {
+        mode: "notes",
+        data: {
+          theoremName: fname || "Indented Outline (String of Pearls)",
+          blueprintSummary: "Parsed " + nodes.length +
+            " indented items into hierarchical pearls and details.",
+          nodes
+        }
+      };
+    }
+    function enrichGraphMetrics() {
+      const N = blocks.length;
+      if (!N) return;
+      const depth = new Array(N).fill(0);
+      const children = Array.from({ length: N }, () => Array.of());
+      blocks.forEach(b => {
+        b.deps.forEach(d => {
+          if (d >= 0 && d < N && d !== b.id) {
+            children[d].push(b.id);
+            if (depth[d] + 1 > depth[b.id]) depth[b.id] = depth[d] + 1;
+          }
+        });
+      });
+      const maxD = Math.max(1, ...depth);
+      const descCount = new Array(N).fill(0);
+      for (let i = 0; i < N; i++) {
+        const seen = new Set(), stack = [...children[i]];
+        while (stack.length) {
+          const cur = stack.pop();
+          if (!seen.has(cur)) {
+            seen.add(cur);
+            children[cur].forEach(nxt => stack.push(nxt));
+          }
+        }
+        descCount[i] = seen.size;
+      }
+      const keyCut = Math.max(2, Math.floor(N * 0.08));
+      blocks.forEach((b, i) => {
+        b.d = Math.round((depth[i] / maxD) * 7);
+        b.reuse = Math.max(1, children[i].length);
+        if (i === N - 1 || i === 0 || descCount[i] >= keyCut || children[i].length >= 2) {
+          b.isKey = true;
+        }
+        if (i < N - 1 && children[i].length === 0) {
+          b.desc += " [Warning: Unused / Dead-End Step]";
+          b.color = "#f43f5e";
+        }
+      });
+    }
+    function analyzeStructuralMotifs() {
+      if (!echoMode) return;  
+      bridgeSet = new Set();
+      const outDeg = new Array(blocks.length).fill(0);
+      const childImp = new Array(blocks.length).fill(0);
+      blocks.forEach(b => {
+        b.deps.forEach(d => {
+          if (d >= 0 && d < blocks.length) {
+            outDeg[d]++;
+            if (!b.isKey) childImp[d]++;
+            const span = Math.abs(b.id - d);
+            const dGap = Math.abs(b.d - blocks.at(d).d);
+            const minSpan = Math.max(4, Math.round(Math.log2(blocks.length) * 1.8));
+            if (span >= minSpan || dGap >= 2) {
+              bridgeSet.add(d + "->" + b.id);
+            }
+          }
+        });
+      });
+      const groups = new Map();
+      blocks.forEach(b => {
+        const impR = outDeg[b.id] ? Math.round((childImp[b.id] / outDeg[b.id]) * 2) : 0;
+        const sig = b.deps.length + "|" + Math.min(4, outDeg[b.id]) +
+                    "|" + impR + "|" + (b.isKey ? 1 : 0);
+        if (!groups.has(sig)) groups.set(sig, Array.of());
+        groups.get(sig).push(b.id);
+      });
+      echoClusters = Array.from(groups.values()).filter(g => g.length >= 3);
+      activeClusterIdx = 0; activeEchoPtr = 0;
+      let edges = 0, r1Loops = 0, r2Loops = 0;
+      const adj = Array.from({ length: blocks.length }, () => Array.of());
+      blocks.forEach(b => b.deps.forEach(d => {
+        if (d >= 0 && d < blocks.length) {
+          edges++; adj[d].push(b.id); adj[b.id].push(d);
+        }
+      }));
+      blocks.forEach((_, i) => {
+        const s1 = new Set([i, ...adj[i]]);
+        const s2 = new Set(s1);
+        adj[i].forEach(n => adj[n].forEach(n2 => s2.add(n2)));
+        let e1 = 0, e2 = 0;
+        s1.forEach(u => adj[u].forEach(v => { if (s1.has(v) && u < v) e1++; }));
+        s2.forEach(u => adj[u].forEach(v => { if (s2.has(v) && u < v) e2++; }));
+        r1Loops += Math.max(0, e1 - s1.size + 1);
+        r2Loops += Math.max(0, e2 - s2.size + 1);
+      });
+      const cycM = Math.max(0, edges - blocks.length + 1);
+      const dc = r1Loops > 0 && r2Loops > r1Loops
+        ? (Math.log(r2Loops / r1Loops) / Math.LN2).toFixed(2) : "0.00";
+      const st = document.getElementById("echoStats");
+      if (st) st.textContent = "Bridges: " + bridgeSet.size +
+        " | Echoes: " + echoClusters.length + " | M: " + cycM + " (dc: " + dc + ")";
+    }
+    function parseGeoJSONToGraph(geo, fname) {
+  const feats = Array.isArray(geo.features) ? geo.features : [];
+  const ptIndex = new Map(), nodes = [];
+  const keyOf = c => c[0].toFixed(5) + "," + c[1].toFixed(5);
+
+  function addCoordNode(coord, label, desc, isKey) {
+    const k = keyOf(coord);
+    if (ptIndex.has(k)) return ptIndex.get(k);
+    const id = nodes.length;
+    ptIndex.set(k, id);
+    const elev = coord.length > 2 ? coord[2] : 0;
+    nodes.push({
+      label: label || ("Node_" + id + " (" + coord[1].toFixed(3) + ", " + coord[0].toFixed(3) + ")"),
+      description: desc || ("Lon: " + coord[0] + ", Lat: " + coord[1] + (coord.length > 2 ? ", Elev: " + elev + "m" : "")),
+      color: isKey ? "#f59e0b" : "#38bdf8",
+      isKey: !!isKey,
+      depth: 0,
+      moduleAngle: 0,
+      subAngle: (id % 7) * 0.85,
+      reuseCount: 1,
+      deps: [],
+      tacticState: "Coord: [" + coord.join(", ") + "]"
+    });
+    return id;
+  }
+
+  feats.forEach((f, idx) => {
+    if (!f || !f.geometry) return;
+    const g = f.geometry, p = f.properties || {};
+    const name = p.name || p.NAME || p.title || p.id || ("Feature_" + idx);
+    const info = Object.entries(p).slice(0, 4).map(([k, v]) => k + ": " + v).join(" | ");
+
+    if (g.type === "Point") {
+      addCoordNode(g.coordinates, name, info, true);
+    } else if (g.type === "LineString" && g.coordinates.length >= 2) {
+      let prevId = addCoordNode(g.coordinates[0], name + " (Start)", info, true);
+      for (let i = 1; i < g.coordinates.length; i++) {
+        const isEnd = i === g.coordinates.length - 1;
+        const curId = addCoordNode(g.coordinates[i], isEnd ? name + " (End)" : name + " #" + i, info, isEnd);
+        if (curId !== prevId && !nodes[curId].deps.includes(prevId)) {
+          nodes[curId].deps.push(prevId);
+        }
+        prevId = curId;
+      }
+    } else if (g.type === "MultiLineString") {
+      g.coordinates.forEach((line, li) => {
+        if (line.length < 2) return;
+        let prevId = addCoordNode(line[0], name + " [" + li + "] Start", info, true);
+        for (let i = 1; i < line.length; i++) {
+          const curId = addCoordNode(line[i], name + " [" + li + "] #" + i, info, i === line.length - 1);
+          if (curId !== prevId && !nodes[curId].deps.includes(prevId)) nodes[curId].deps.push(prevId);
+          prevId = curId;
+        }
+      });
+    }
+  });
+
+  return {
+    mode: "gis",
+    data: {
+      theoremName: fname || "GeoJSON Spatial Network",
+      blueprintSummary: "Parsed " + nodes.length + " spatial nodes across " + feats.length + " GeoJSON features.",
+      nodes
+    }
+  };
+}
+    function normalizeInputJSON(raw) {
+      if (raw && raw.mode === "notes") return raw;
+      if (raw && raw.type === "FeatureCollection") return parseGeoJSONToGraph(raw, "GeoJSON Layer"); 
+      const arr = Array.isArray(raw) ? raw
+        : (raw.messages || raw.turns || raw.steps || raw.trace || null);
+      const nodesSrc = arr || (raw.nodes || Array.of());
+      const looksAgent = !!arr || nodesSrc.some(n =>
+        n.role || n.agent || n.thought || n.tool_call || n.isImplicit);
+      if (!looksAgent) return { mode: "lean", data: raw };
+      const idMap = new Map();
+      nodesSrc.forEach((n, idx) => {
+        if (n.id !== undefined) idMap.set(n.id, idx);
+      });
+      const nodes = nodesSrc.map((n, idx) => {
+        const agent = n.agent || n.role || "Agent_A";
+        const isB = /B|critic|tool|verifier/i.test(agent);
+        const implicit = !!(n.isImplicit || n.thought ||
+          /thought|reasoning|tool|system/i.test(n.role || n.type || ""));
+        const deps = Array.of();
+        if (n.parentId !== undefined && idMap.has(n.parentId)) {
+          deps.push(idMap.get(n.parentId));
+        } else if (Array.isArray(n.deps)) {
+          n.deps.forEach(d => deps.push(idMap.has(d) ? idMap.get(d) : d));
+        } else if (idx > 0) { deps.push(idx - 1); }
+        const text = n.content || n.text || n.description || n.thought || "";
+        const payload = n.tool_call ? JSON.stringify(n.tool_call)
+          : (n.payload || ("[" + agent + (implicit ? " • CoT" : "") +
+             " | tok:" + (n.tokens || 42) + "] " + text.slice(0, 90)));
+        return {
+          label: n.label || (agent + ": " + (n.stepName || text.slice(0, 28))),
+          description: text,
+          color: n.color || (implicit ? "#a855f7" : (isB ? "#f59e0b" : "#38bdf8")),
+          isKey: n.isKey !== undefined ? !!n.isKey : !implicit,
+          depth: n.depth !== undefined ? n.depth : Math.min(7, Math.floor(idx / 4)),
+          moduleAngle: isB ? 2.09 : (implicit ? 4.19 : 0),
+          subAngle: (idx % 7) * 0.85,
+          reuseCount: n.reuseCount || (implicit ? 1 : 3),
+          deps, tacticState: payload
+        };
+      });
+      return {
+        mode: "agent",
+        data: {
+          theoremName: raw.title || "Multi-Agent Reasoning Trace",
+          blueprintSummary: raw.summary ||
+            "Synchronized AI dialogue & hidden chain-of-thought trace.",
+          nodes
+        }
+      };
+    }
+
+    const sampleDebate = {
+      title: "2-AI Debate: Optimal Urban Transit Grid",
+      summary: "Agent_A (Planner) & Agent_B (Critic) debate hub-and-spoke vs. mesh rail with CoT, tool checks, and a retry loop.",
+      turns: Array.from({ length: 28 }, (_, i) => {
+        const isLast = i === 27, loop = i >= 14 && i <= 20;
+        const isB = i % 2 === 1, imp = i % 3 === 1 && !isLast;
+        const ag = isB ? "Agent_B (Critic)" : "Agent_A (Planner)";
+        return {
+          id: "t" + i, agent: ag, isImplicit: imp,
+          parentId: loop && i === 18 ? "t14" : (i > 0 ? "t" + (i - 1) : undefined),
+          tokens: 38 + (i * 7) % 64,
+          stepName: isLast ? "Consensus Reached"
+            : (loop ? "Constraint Orbit #" + (i - 13)
+            : (imp ? "Hidden CoT Check" : "Proposal Turn " + (i + 1))),
+          content: isLast
+            ? "Joint synthesis: Hybrid ring-and-spoke network minimizes peak transfer latency by 31%."
+            : (loop ? "Re-evaluating budget cap after Agent_B flagged station tunneling bottleneck."
+            : (imp ? "Internal check: verifying graph connectivity & rider density bounds."
+            : ag + " argues step #" + (i + 1) + " on commuter flow equity.")),
+          tool_call: i === 9 ? { tool: "sim_commute_graph", nodes: 420, p95_min: 18.4 } : null
+        };
+      })
+    };
+    function renderTraceList() {
+      const codeList = document.getElementById("codeList");
+      codeList.innerHTML = "";
+      blocks.forEach(b => {
+        const div = document.createElement("div");
+        div.id = "line_" + b.id;
+        div.textContent = (b.id + 1) + ". " + b.name;
+        div.style.cssText = "padding:3px 6px;border-radius:4px;cursor:pointer;color:#cbd5e1;";
+        div.onclick = () => focusNode(b.id);
+        codeList.appendChild(div);
+      });
+    }
+    function loadProofData(rawInput) {
+      const norm = normalizeInputJSON(rawInput);
+      isAgentMode = norm.mode === "agent";
+      const data = norm.data;
+      document.getElementById("rightHeader").textContent =
+        norm.mode === "notes" ? "STEP DETAILS & INDENTATION" :
+        (isAgentMode ? "AGENT STEP / TOOL PAYLOAD (CLICK TO SYNC)" :
+         "LEAN 4 PROOF TRACE (CLICK LINE TO SYNC)");
+      document.getElementById("bottomHeader").textContent =
+        norm.mode === "notes" ? "Action Checklist (String of Pearls)" :
+        (isAgentMode ? "Dialogue & Reasoning Transcript" :
+         "Human-Readable Blueprint / Paper View");
+      blocks.length = 0;
+      blocks._dynLen = 0;
+      data.nodes.forEach((n, id) => {
+        blocks.push({
+          id, name: n.label, desc: n.description || "", color: n.color || "#38bdf8",
+          isKey: !!n.isKey, isContra: !!n.isContra, d: n.depth || 0,
+          ma: n.moduleAngle || 0, sa: n.subAngle || 0,
+          reuse: n.reuseCount || 1, deps: n.deps || Array.of(), tactic: n.tacticState || ""
+        });
+      });
+      renderTraceList();
+      document.getElementById("scrubber").max = blocks.length - 1;
+      document.getElementById("searchBox").value = "";
+      activeSet = null;
+      computeCommunities();
+      enrichGraphMetrics();
+      analyzeStructuralMotifs();
+      blocks.forEach(b => { const p = lenses.at(li).pos(b); b.x = b.tx = p.x; b.y = b.ty = p.y; b.z = b.tz = p.z; });
+      selectStep(blocks.length - 1);
+      defaultPaper = "<strong>Theorem (" + data.theoremName + "):</strong> " + data.blueprintSummary;
+      document.getElementById("paperText").innerHTML = defaultPaper;
+    }
+    document.getElementById("loadBtn").onclick = () => document.getElementById("fileInput").click();
+    function parseLeanFile(txt, fname) {
+      const rawLines = txt.split(/\r?\n/)
+        .map(l => l.replace(/--.*$/, "").replace(/\t/g, "  "))
+        .filter(l => l.trim().length > 0);
+      let thmName = fname.replace(/\.(lean|txt)$/gi, ""), sig = "";
+      let contraIndent = -1, inHeader = false;
+      const nodes = Array.of(), domains = Array.of(0, 2.09, 4.19);
+      rawLines.forEach(rawL => {
+        const indent = rawL.match(/^ */)[0].length;
+        const line = rawL.trim();
+        const tm = line.match(/^(?:theorem|lemma|def)\s+([^\s(:{]+)(.*)/);
+        if (tm && !nodes.length) {
+          thmName = tm.at(1);
+          sig = tm.at(2).replace(/:=\s*by.*$/, "").trim();
+          inHeader = !/:=\s*by\b/.test(line);
+          return;
+        }
+        if (inHeader) {
+          sig += " " + line.replace(/:=\s*by.*$/, "").trim();
+          if (/:=\s*by\b/.test(line)) inHeader = false;
+          return;
+        }
+        if (/^(import|open|section|end|namespace|variable|#|set_option)/.test(line)) {
+          return;
+        }
+        if (contraIndent >= 0 && indent < contraIndent) contraIndent = -1;
+        if (/^(by_contra|exfalso)\b/.test(line) || /⊢\s*False\b/.test(line)) {
+          contraIndent = indent;
+        }
+        const isContra = contraIndent >= 0 ||
+          /\b(by_contra|exfalso|False|contradiction|absurd)\b/.test(line);
+        const isKey = /^(have|let|obtain|induction|cases|by_contra|exact|apply)/.test(line);
+        const hMatch = line.match(/^(?:have|let|obtain)\s+([^\s:⟨]+|⟨[^⟩]+⟩)/);
+        const tag = hMatch
+          ? hMatch.at(1).replace(/[⟨⟩,]/g, " ").trim().split(/\s+/).at(0) : "";
+        const deps = Array.of();
+        nodes.forEach(prev => {
+          if (prev.tag && prev.tag.length >= 2) {
+            const rx = new RegExp("\\b" + prev.tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
+            if (rx.test(line)) deps.push(prev.id);
+          }
+        });
+        if (!deps.length && nodes.length > 0) deps.push(nodes.length - 1);
+        nodes.push({
+          id: nodes.length, tag, label: line.slice(0, 42), description: line,
+          color: isContra ? "#a855f7" : (isKey ? "#38bdf8" : "#94a3b8"),
+          isKey, isContra, depth: 0,
+          moduleAngle: domains.at(nodes.length % 3),
+          subAngle: (nodes.length % 7) * 0.85,
+          reuseCount: 1, deps, tacticState: "⊢ " + line
+        });
+        });
+      nodes.forEach(n => n.deps.forEach(d => {
+        if (nodes.at(d)) nodes.at(d).reuseCount++;
+      }));
+      nodes.push({
+        label: thmName + " (Q.E.D.)",
+        description: "Verified theorem: " + thmName + " " + sig,
+        color: "#ef4444", isKey: true, depth: 7,
+        moduleAngle: 0, subAngle: 0, reuseCount: 0,
+        deps: nodes.length ? Array.of(nodes.length - 1) : Array.of(),
+        tacticState: "⊢ " + (sig || thmName) + " (Goals: 0)"
+      });
+      return {
+        theoremName: thmName,
+        blueprintSummary: "Parsed " + nodes.length + " steps from " + fname,
+        nodes
+      };
+    }
+    document.getElementById("fileInput").onchange = e => {
+  const f = e.target.files.item(0); if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const txt = ev.target.result;
+    if (f.name.endsWith(".json")) loadProofData(JSON.parse(txt));
+    else if (f.name.endsWith(".md")) {
+      loadProofData(parseIndentedTextToGraph(txt, f.name));
+    } else {
+      const isLean = /^(theorem|lemma|def|import)\s/m.test(txt);
+      loadProofData(isLean ? parseLeanFile(txt, f.name) :
+        parseIndentedTextToGraph(txt, f.name));
+    }
+  };
+  r.readAsText(f);
+};
+    document.getElementById("stressBtn").onclick = () => {
+      const N = 350, nodes = Array.of(), domains = Array.of(0, 2.09, 4.19);
+      const colors = Array.of("#f59e0b", "#38bdf8", "#a855f7", "#94a3b8");
+      for (let i = 0; i < N; i++) {
+        const isLast = i === N - 1, d = isLast ? 7 : Math.min(6, Math.floor((i / N) * 7));
+        const isKey = isLast || i % 10 === 0, ma = domains.at(i % 3);
+        const deps = Array.of();
+        if (i > 0 && !isLast) deps.push(Math.max(0, i - 1 - (i % 3)));
+        if (i > 12 && i % 4 === 0) deps.push(Math.floor(i * 0.35) - (Math.floor(i * 0.35) % 10));
+        if (isLast) deps.push(N - 2, N - 11, N - 21);
+        nodes.push({
+          label: isLast ? "BolzanoWeierstrass.exists_tendsto_subseq" : (isKey ? "Lemma.pillar_" + i : "tactic_step_" + i),
+          description: isLast ? "Q.E.D. Every bounded sequence in ℝ has a convergent subsequence." : "Automated refinement step #" + i + " at abstraction depth " + d,
+          color: isLast ? "#ef4444" : (isKey ? "#38bdf8" : colors.at(i % 4)),
+          isKey, depth: d, moduleAngle: ma, subAngle: ma + ((i % 17) - 8) * 0.14,
+          reuseCount: isKey ? 4 : (i % 3) + 1, deps,
+          tacticState: isLast ? "⊢ ∃ x, ∃ φ, StrictMono φ ∧ Tendsto (u ∘ φ) atTop (𝓝 x)" : "h_" + i + " : Bounded u ⊢ SubseqGoal_" + d
+        });
+      }
+      loadProofData({ theoremName: "BolzanoWeierstrass (350-Node Stress Test)", blueprintSummary: "Synthetic 350-step formalization of the Bolzano–Weierstrass Theorem across 35 pillar lemmas and 8 abstraction levels to test 3D scaling, Connectome bundling, and LOD clutter.", nodes });
+    };
+    document.getElementById("debateBtn").onclick = () => {
+      loadProofData(sampleDebate);
+    };
+    document.getElementById("notesToggleBtn").onclick = () => {
+      const box = document.getElementById("notesBox");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    };
+    document.getElementById("visNotesBtn").onclick = () => {
+      const txt = document.getElementById("notesInput").value.trim();
+      if (txt) loadProofData(parseIndentedTextToGraph(txt, "Pasted Outline"));
+    };
+    document.getElementById("echoToggleBtn").onclick = () => {
+      echoMode = !echoMode;
+      if (echoMode) analyzeStructuralMotifs();
+      const btn = document.getElementById("echoToggleBtn");
+      btn.textContent = echoMode ? "Echoes & Bridges: On" : "Echoes & Bridges: Off";
+      btn.style.background = echoMode ? "#d97706" : "#334155";
+      document.getElementById("echoPanel").style.display =
+        echoMode ? "block" : "none";
+    };
+    document.getElementById("echoSlider").oninput = e => {
+      echoGlow = +e.target.value;
+      document.getElementById("echoVal").textContent =
+        Math.round(echoGlow * 100) + "%";
+    };
+    document.getElementById("cycleEchoBtn").onclick = () => {
+      if (!echoClusters.length) return;
+      activeClusterIdx = (activeClusterIdx + 1) % echoClusters.length;
+      activeEchoPtr = 0;
+      focusNode(echoClusters.at(activeClusterIdx).at(0));
+    };
+    document.getElementById("hopEchoBtn").onclick = () => {
+      if (!echoClusters.length) return;
+      const cl = echoClusters.at(activeClusterIdx);
+      activeEchoPtr = (activeEchoPtr + 1) % cl.length;
+      focusNode(cl.at(activeEchoPtr));
+    };
+    blocks.forEach(b => { const p=lenses.at(0).pos(b); b.x=b.tx=p.x; b.y=b.ty=p.y; b.z=b.tz=p.z; });
+    renderTraceList();
+    selectStep(blocks.length - 1); document.getElementById("paperText").innerHTML = defaultPaper;
+    function selectStep(i) {
+      const b = blocks.at(i);
+      if (!b) return;
+      maxStep = i;
+      document.getElementById("scrubber").value = i;
+      document.getElementById("stepLabel").textContent = (i+1) + "/" + blocks.length;
+      document.getElementById("infoTitle").textContent = b.name;
+      document.getElementById("infoDesc").textContent = b.desc;
+      document.getElementById("tacticBox").textContent = b.tactic;
+      document.getElementById("paperText").innerHTML =
+        "<strong style='color:#38bdf8;'>Blueprint Step " + (i + 1) +
+        " (" + b.name + "):</strong> " + b.desc +
+        " <span style='color:#7dd3fc;font-family:monospace;font-size:12px;'>[" +
+        b.tactic + "]</span>";
+      blocks.forEach(n => {
+        const el = document.getElementById("line_" + n.id);
+        if (!el) return;
+        el.style.background = n.id === i ? "#1e293b" : "transparent";
+        el.style.color = n.id === i ? "#38bdf8" : "#cbd5e1";
+        if (n.id === i) el.scrollIntoView({ block: "nearest" });
+      });
+      if (tourMode) flyToTourStep(i);
+    }
+
+    function focusNode(id) {
+      selectStep(id);
+      const s = list.at(id);
+      if (s) { tCamX = camX + (c.width * 0.45 - s.sx) * 0.75; tCamY = camY + (c.height * 0.42 - s.sy) * 0.75; tCamZ = 270; }
+      activeSet = new Set(Array.of(id));
+      const up = Array.of(id);
+      while (up.length) blocks.at(up.shift()).deps.forEach(d => { if(!activeSet.has(d)) { activeSet.add(d); up.push(d); } });
+      let added = true;
+      while (added) { added=false; blocks.forEach(b => { if(!activeSet.has(b.id) && b.deps.some(d=>activeSet.has(d))) { activeSet.add(b.id); added=true; } }); }
+    }
+
+    document.getElementById("scrubber").oninput = e => { playing=false; document.getElementById("playBtn").textContent="Play Pulse"; selectStep(+e.target.value); };
+    document.getElementById("playBtn").onclick = () => { playing=!playing; if(playing && maxStep>=blocks.length - 1) maxStep=0; document.getElementById("playBtn").textContent=playing?"Stop":"Play Pulse"; };
+    document.getElementById("flyBtn").onclick = () => {
+      if (!tourMode && maxStep >= blocks.length - 1) selectStep(0);
+      setTour(!tourMode);
+    };
+    document.getElementById("prevBtn").onclick = () => {
+      if (maxStep > 0) selectStep(maxStep - 1);
+    };
+    document.getElementById("nextBtn").onclick = () => {
+      if (maxStep < blocks.length - 1) selectStep(maxStep + 1);
+    };
+    document.getElementById("lensBtn").onclick = () => { li=(li+1)%lenses.length; document.getElementById("lensName").textContent=lenses.at(li).name; document.getElementById("lensHint").textContent=lenses.at(li).hint; blocks.forEach(b=>{const p=lenses.at(li).pos(b); b.tx=p.x; b.ty=p.y; b.tz=p.z;}); };
+    document.getElementById("pauseBtn").onclick = () => { paused=!paused; document.getElementById("pauseBtn").textContent=paused?"Resume":"Pause"; };
+    document.getElementById("codeBtn").onclick = () => { const t=document.getElementById("codeTray"); t.style.display = t.style.display==="none" ? "block" : "none"; };
+    document.getElementById("hideLeftBtn").onclick = () => {
+      document.getElementById("leftTray").style.display = "none";
+      document.getElementById("showLeftBtn").style.display = "block";
+    };
+    document.getElementById("showLeftBtn").onclick = () => {
+      document.getElementById("leftTray").style.display = "block";
+      document.getElementById("showLeftBtn").style.display = "none";
+    };
+    document.getElementById("paperBtn").onclick = () => { const p=document.getElementById("paperTray"); p.style.display = p.style.display==="none" ? "block" : "none"; };
+    document.getElementById("resetBtn").onclick = () => {
+      playing = false; setTour(false);
+      document.getElementById("playBtn").textContent = "Play Pulse";
+      activeSet = null; document.getElementById("searchBox").value = "";
+      rotY = 0.4; rotX = 0.22; tCamZ = 410; tCamX = 0; tCamY = -75;
+      selectStep(blocks.length - 1);
+      document.getElementById("paperText").innerHTML = defaultPaper;
+    };
+    window.onwheel = e => {
+      tCamZ = Math.max(-240, Math.min(750, tCamZ + e.deltaY * 0.35));
+    };
+    window.onkeydown = e => {
+      if (document.activeElement &&
+          document.activeElement.id === "searchBox") return;
+      if (document.activeElement) document.activeElement.blur();
+      if (e.key === "[" && maxStep > 0) { selectStep(maxStep - 1); return; }
+      if (e.key === "]" && maxStep < blocks.length - 1) {
+        selectStep(maxStep + 1); return;
+      }
+      const k = e.key.toLowerCase();
+      if ("wasdqe".includes(k)) {
+        if (tourMode) setTour(false);
+        if (k === "w") tCamZ -= 35; if (k === "s") tCamZ += 35;
+        if (k === "a") tCamX += 28; if (k === "d") tCamX -= 28;
+        if (k === "q") tCamY += 28; if (k === "e") tCamY -= 28;
+      }
+    };
+    c.onmousedown = e => {
+      if (tourMode) setTour(false);
+      drag = true; moved = false; lx = e.clientX; ly = e.clientY;
+    };
+    window.onmousemove = e => { if(!drag)return; if(Math.abs(e.clientX-lx)>3)moved=true; rotY+=(e.clientX-lx)*0.008; rotX+=(e.clientY-ly)*0.008; lx=e.clientX; ly=e.clientY; };
+    window.onmouseup = e => { if(drag&&!moved){ for(let i=list.length-1;i>=0;i--){ const s=list.at(i); if(s&&Math.abs(e.clientX-s.sx)<=18&&Math.abs(e.clientY-s.sy)<=18){ focusNode(s.b.id); break; } } } drag=false; };
+
+    function proj(x, y, z, cy, sy, cx, sx) {
+      const x1=x*cy-z*sy, z1=z*cy+x*sy, y2=y*cx-z1*sx, z2=z1*cx+y*sx, depth=z2+camZ;
+      if (depth < 15) return null;
+      const sc = 540 / (540 + depth);
+      return {sx: c.width/2 + (x1+camX)*sc, sy: c.height/2 + (y2+camY)*sc, sc, rz: z2};
+    }
+
+    function loop() {
+      ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, c.width, c.height);
+      if (!drag && !paused) rotY += 0.003;
+      camX += (tCamX - camX) * 0.12; camY += (tCamY - camY) * 0.12; camZ += (tCamZ - camZ) * 0.12;
+      if (playing && ++pulse % 28 === 0) { if (maxStep < blocks.length - 1) selectStep(maxStep+1); else { playing=false; document.getElementById("playBtn").textContent="Play Pulse"; document.getElementById("paperText").innerHTML = defaultPaper; } }
+      const cy=Math.cos(rotY),sy=Math.sin(rotY),cx=Math.cos(rotX),sx=Math.sin(rotX),lens=lenses.at(li);
+      list = blocks.map(b => { b.x+=(b.tx-b.x)*0.08; b.y+=(b.ty-b.y)*0.08; b.z+=(b.tz-b.z)*0.08; const p=proj(b.x,b.y,b.z,cy,sy,cx,sx); return p ? {b, sx:p.sx, sy:p.sy, sz:(b.isKey?18:11)*p.sc, r:b.isKey?18:11, rz:p.rz} : null; });
+
+      
+      
+            if (lens.ball) {
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.25)"; ctx.lineWidth = 1.3;
+        for (let ring = 0; ring < 3; ring++) {
+          ctx.beginPath();
+          for (let a = 0; a <= 64; a++) {
+            const t = (a / 64) * 6.2832, R = 215;
+            const px = ring === 0 ? R*Math.cos(t) : (ring === 1 ? R*Math.cos(t) : 0);
+            const py = ring === 0 ? 0 : (ring === 1 ? R*Math.sin(t) : R*Math.cos(t));
+            const pz = ring === 0 ? R*Math.sin(t) : (ring === 1 ? 0 : R*Math.sin(t));
+            const hp = proj(px, py, pz, cy, sy, cx, sx);
+            if (hp) { if (a === 0) ctx.moveTo(hp.sx, hp.sy); else ctx.lineTo(hp.sx, hp.sy); }
+          }
+          ctx.stroke();
+        }
+      }      
+            if (lens.spring) {
+        blocks.forEach(a => {
+          let fx = -a.tx * 0.015, fy = -a.ty * 0.015, fz = -a.tz * 0.015;
+          blocks.forEach(b => {
+            if (a.id === b.id) return;
+            const dx = a.tx - b.tx, dy = a.ty - b.ty, dz = a.tz - b.tz;
+            const d2 = Math.max(400, dx*dx + dy*dy + dz*dz), dist = Math.sqrt(d2);
+            const rep = 1800 / d2;
+            fx += (dx / dist) * rep; fy += (dy / dist) * rep; fz += (dz / dist) * rep;
+          });
+          a.deps.forEach(dId => {
+            const b = blocks.at(dId);
+            fx += (b.tx - a.tx) * 0.045; fy += (b.ty - a.ty) * 0.045; fz += (b.tz - a.tz) * 0.045;
+          });
+          a.tx += fx; a.ty += fy; a.tz += fz;
+        });
+      }
+            if (lens.torus) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.2)"; ctx.lineWidth = 1.2;
+        for (let k = 0; k < 6; k++) {
+          const v = (k / 6) * 6.283, R = 160, r = 65;
+          ctx.beginPath();
+          for (let a = 0; a <= 48; a++) {
+            const u = (a / 48) * 6.283;
+            const hp = proj((R+r*Math.cos(v))*Math.cos(u), r*Math.sin(v), (R+r*Math.cos(v))*Math.sin(u), cy, sy, cx, sx);
+            if (hp) { if (a === 0) ctx.moveTo(hp.sx, hp.sy); else ctx.lineTo(hp.sx, hp.sy); }
+          }
+          ctx.stroke();
+        }
+      }
+      if (lens.mirror) {
+        ctx.strokeStyle = "rgba(244, 114, 182, 0.35)"; ctx.lineWidth = 1.5;
+        const m0=proj(0,-195,-160,cy,sy,cx,sx), m1=proj(0,-195,160,cy,sy,cx,sx), m2=proj(0,185,160,cy,sy,cx,sx), m3=proj(0,185,-160,cy,sy,cx,sx);
+        if (m0 && m1 && m2 && m3) { ctx.beginPath(); ctx.moveTo(m0.sx,m0.sy); ctx.lineTo(m1.sx,m1.sy); ctx.lineTo(m2.sx,m2.sy); ctx.lineTo(m3.sx,m3.sy); ctx.closePath(); ctx.stroke(); }
+      }
+      const center = proj(0, 0, 0, cy, sy, cx, sx);
+      const dense = blocks.length > 80 && !collapsed && !activeSet && !tourMode;
+      if (fx) ctx.globalCompositeOperation = "lighter";
+      blocks.forEach(b => {
+        if (b.id > maxStep) return;
+        if (collapsed && !b.isKey && !activeSet) return;
+        if (tourMode && Math.abs(b.id - maxStep) > 3) return;
+        b.deps.forEach(d => {
+          if (activeSet && (!activeSet.has(b.id) || !activeSet.has(d))) return;
+          if (tourMode && Math.abs(d - maxStep) > 3) return;
+          const p1 = list.at(d), p2 = list.at(b.id);
+          if (!p1 || !p2) return;
+          const myelin = blocks.at(d).reuse >= 3;
+          const isHot = (b.id === maxStep || d === maxStep || activeSet);
+          const baseA = Math.min(1,
+            (dense && !isHot ? 0.09 : (fx ? 0.5 : 0.75)) * bright);
+          const jumpA = Math.min(1,
+            (dense && !isHot ? 0.11 : (fx ? 0.45 : 0.7)) * bright);
+          const isBridge = echoMode && bridgeSet.has(d + "->" + b.id);
+          ctx.strokeStyle = isBridge
+            ? "rgba(251, 113, 133, " + echoGlow + ")"
+            : (Math.abs(b.id - d) > 2
+              ? "rgba(245,158,11," + jumpA + ")"
+              : "rgba(56,189,248," + baseA + ")");
+          ctx.lineWidth = isBridge ? 2.8 :
+            (fx && myelin ? 2.6 : (dense && !isHot ? 0.9 : 1.4));
+          ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy);
+          if (fx && center && Math.abs(b.id - d) > 2) {
+            ctx.quadraticCurveTo(
+              (p1.sx + p2.sx + center.sx) / 3,
+              (p1.sy + p2.sy + center.sy) / 3,
+              p2.sx, p2.sy
+            );
+          } else { ctx.lineTo(p2.sx, p2.sy); }
+          ctx.stroke();
+        });
+      });
+      ctx.globalCompositeOperation = "source-over";
+      let labelBudget = 25;
+      const placedBoxes = Array.of();
+      const activeCl = (echoMode && echoClusters.length)
+        ? echoClusters.at(activeClusterIdx) : Array.of();
+      list.filter(Boolean).sort((a, b) => b.rz - a.rz).forEach(s => {
+        const inBubble = !tourMode || Math.abs(s.b.id - maxStep) <= 3;
+        const vis = s.b.id <= maxStep && inBubble &&
+          (!activeSet || activeSet.has(s.b.id)) &&
+          (!collapsed || s.b.isKey || (activeSet && activeSet.has(s.b.id)));
+        const cur = s.b.id === maxStep;
+        const ghostA = tourMode ? 0.04 : (collapsed && !s.b.isKey ? 0.02 : 0.08);
+        ctx.globalAlpha = vis ? 1.0 : Math.min(1, ghostA * bright);
+        if (lens.shape === "tet") {
+          const r = cur ? s.r * 1.45 : s.r, by = s.b.y + r * 0.5;
+          const ap = proj(s.b.x, s.b.y - r, s.b.z, cy, sy, cx, sx);
+          const v0 = proj(s.b.x + r, by, s.b.z, cy, sy, cx, sx);
+          const v1 = proj(s.b.x - r * 0.5, by, s.b.z + r * 0.86, cy, sy, cx, sx);
+          const v2 = proj(s.b.x - r * 0.5, by, s.b.z - r * 0.86, cy, sy, cx, sx);
+          if (ap && v0 && v1 && v2) {
+            ctx.strokeStyle = cur ? "#ffffff" : (vis ? s.b.color : "#94a3b8");
+            ctx.lineWidth = cur ? 2.4 : (s.b.isKey ? 1.6 : 1.0);
+            ctx.beginPath();
+            ctx.moveTo(v0.sx, v0.sy); ctx.lineTo(v1.sx, v1.sy);
+            ctx.lineTo(v2.sx, v2.sy); ctx.closePath();
+            ctx.moveTo(v0.sx, v0.sy); ctx.lineTo(ap.sx, ap.sy);
+            ctx.moveTo(v1.sx, v1.sy); ctx.lineTo(ap.sx, ap.sy);
+            ctx.moveTo(v2.sx, v2.sy); ctx.lineTo(ap.sx, ap.sy);
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = cur ? "#ffffff" : (vis ? s.b.color : "#94a3b8");
+          ctx.strokeRect(s.sx - s.sz / 2, s.sy - s.sz / 2, s.sz, s.sz);
+        }
+        if (echoMode && activeCl.includes(s.b.id)) {
+          const pulseR = s.sz + 6 + Math.sin(Date.now() * 0.006) * 3;
+          ctx.strokeStyle = "rgba(250, 204, 21, " + echoGlow + ")";
+          ctx.lineWidth = 1.6; ctx.beginPath();
+          ctx.arc(s.sx, s.sy, pulseR, 0, 6.283); ctx.stroke();
+        }
+        const nearCam = s.rz < -40;
+        if (vis && labelBudget > 0 &&
+            (cur || s.b.isKey || (activeSet && activeSet.has(s.b.id)) || nearCam)) {
+          labelBudget--;
+          const ang = Math.atan2(s.sy - c.height / 2, s.sx - c.width / 2);
+          let lx = s.sx + Math.cos(ang) * 12 - 28;
+          let ly = s.sy + Math.sin(ang) * 12 + s.sz + 10;
+          const lw = Math.min(180, s.b.name.length * 6.4 + 8), lh = 14;
+          for (let tries = 0; tries < 4; tries++) {
+            const hit = placedBoxes.some(bx =>
+              lx < bx.x + bx.w && lx + lw > bx.x &&
+              ly - lh < bx.y && ly > bx.y - bx.h);
+            if (!hit) break;
+            ly += 14;
+          }
+          placedBoxes.push({ x: lx, y: ly, w: lw, h: lh });
+          const shift = Math.hypot((lx + 28) - s.sx, (ly - 6) - s.sy);
+          if (shift > 6) {
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.42)";
+            ctx.lineWidth = 1; ctx.beginPath();
+            ctx.moveTo(s.sx, s.sy); ctx.lineTo(lx + 24, ly - 4); ctx.stroke();
+          }
+          ctx.globalAlpha = cur || s.b.isKey ? 1.0
+            : Math.max(0.35, Math.min(0.95, (-s.rz + 120) / 280));
+          ctx.fillStyle = cur ? "#38bdf8" : "#f1f5f9";
+          ctx.font = "11px system-ui";
+          ctx.fillText(s.b.name, lx, ly);
+        }
+        ctx.globalAlpha = 1.0;
+      });
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
