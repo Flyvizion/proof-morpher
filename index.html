@@ -54,7 +54,7 @@
     <button id="echoToggleBtn" style="padding:6px 9px;background:#334155;color:#fff;font-weight:600;cursor:pointer;">Echoes &amp; Bridges: Off</button>
     <button id="collapseBtn" style="padding:6px 9px;background:#9333ea;color:#fff;font-weight:600;cursor:pointer;">Collapse: Off</button>
     <button id="hideLeftBtn" style="padding:6px 9px;background:#475569;color:#fff;font-weight:600;cursor:pointer;">Hide</button>
-    <input id="fileInput" type="file" accept=".json,.lean,.txt,.md" style="display:none;" />
+    <input id="fileInput" type="file" accept=".json,.geojson,.lean,.txt,.md" style="display:none;" />
 
     <div id="notesBox"
       style="display:none;margin-top:7px;padding:7px;background:#090c12;
@@ -540,8 +540,75 @@
       if (st) st.textContent = "Bridges: " + bridgeSet.size +
         " | Echoes: " + echoClusters.length + " | M: " + cycM + " (dc: " + dc + ")";
     }
+    function parseGeoJSONToGraph(geo, fname) {
+  const feats = Array.isArray(geo.features) ? geo.features : [];
+  const ptIndex = new Map(), nodes = [];
+  const keyOf = c => c[0].toFixed(5) + "," + c[1].toFixed(5);
+
+  function addCoordNode(coord, label, desc, isKey) {
+    const k = keyOf(coord);
+    if (ptIndex.has(k)) return ptIndex.get(k);
+    const id = nodes.length;
+    ptIndex.set(k, id);
+    const elev = coord.length > 2 ? coord[2] : 0;
+    nodes.push({
+      label: label || ("Node_" + id + " (" + coord[1].toFixed(3) + ", " + coord[0].toFixed(3) + ")"),
+      description: desc || ("Lon: " + coord[0] + ", Lat: " + coord[1] + (coord.length > 2 ? ", Elev: " + elev + "m" : "")),
+      color: isKey ? "#f59e0b" : "#38bdf8",
+      isKey: !!isKey,
+      depth: 0,
+      moduleAngle: 0,
+      subAngle: (id % 7) * 0.85,
+      reuseCount: 1,
+      deps: [],
+      tacticState: "Coord: [" + coord.join(", ") + "]"
+    });
+    return id;
+  }
+
+  feats.forEach((f, idx) => {
+    if (!f || !f.geometry) return;
+    const g = f.geometry, p = f.properties || {};
+    const name = p.name || p.NAME || p.title || p.id || ("Feature_" + idx);
+    const info = Object.entries(p).slice(0, 4).map(([k, v]) => k + ": " + v).join(" | ");
+
+    if (g.type === "Point") {
+      addCoordNode(g.coordinates, name, info, true);
+    } else if (g.type === "LineString" && g.coordinates.length >= 2) {
+      let prevId = addCoordNode(g.coordinates[0], name + " (Start)", info, true);
+      for (let i = 1; i < g.coordinates.length; i++) {
+        const isEnd = i === g.coordinates.length - 1;
+        const curId = addCoordNode(g.coordinates[i], isEnd ? name + " (End)" : name + " #" + i, info, isEnd);
+        if (curId !== prevId && !nodes[curId].deps.includes(prevId)) {
+          nodes[curId].deps.push(prevId);
+        }
+        prevId = curId;
+      }
+    } else if (g.type === "MultiLineString") {
+      g.coordinates.forEach((line, li) => {
+        if (line.length < 2) return;
+        let prevId = addCoordNode(line[0], name + " [" + li + "] Start", info, true);
+        for (let i = 1; i < line.length; i++) {
+          const curId = addCoordNode(line[i], name + " [" + li + "] #" + i, info, i === line.length - 1);
+          if (curId !== prevId && !nodes[curId].deps.includes(prevId)) nodes[curId].deps.push(prevId);
+          prevId = curId;
+        }
+      });
+    }
+  });
+
+  return {
+    mode: "gis",
+    data: {
+      theoremName: fname || "GeoJSON Spatial Network",
+      blueprintSummary: "Parsed " + nodes.length + " spatial nodes across " + feats.length + " GeoJSON features.",
+      nodes
+    }
+  };
+}
     function normalizeInputJSON(raw) {
-      if (raw && raw.mode === "notes") return raw; 
+      if (raw && raw.mode === "notes") return raw;
+      if (raw && raw.type === "FeatureCollection") return parseGeoJSONToGraph(raw, "GeoJSON Layer"); 
       const arr = Array.isArray(raw) ? raw
         : (raw.messages || raw.turns || raw.steps || raw.trace || null);
       const nodesSrc = arr || (raw.nodes || Array.of());
@@ -613,6 +680,18 @@
         };
       })
     };
+    function renderTraceList() {
+      const codeList = document.getElementById("codeList");
+      codeList.innerHTML = "";
+      blocks.forEach(b => {
+        const div = document.createElement("div");
+        div.id = "line_" + b.id;
+        div.textContent = (b.id + 1) + ". " + b.name;
+        div.style.cssText = "padding:3px 6px;border-radius:4px;cursor:pointer;color:#cbd5e1;";
+        div.onclick = () => focusNode(b.id);
+        codeList.appendChild(div);
+      });
+    }
     function loadProofData(rawInput) {
       const norm = normalizeInputJSON(rawInput);
       isAgentMode = norm.mode === "agent";
@@ -635,19 +714,11 @@
           reuse: n.reuseCount || 1, deps: n.deps || Array.of(), tactic: n.tacticState || ""
         });
       });
-      codeList.innerHTML = "";
-      blocks.forEach(b => {
-        const div = document.createElement("div");
-        div.id = "line_" + b.id; div.textContent = (b.id + 1) + ". " + b.name;
-        div.style.cssText = "padding:3px 6px;border-radius:4px;cursor:pointer;color:#cbd5e1;";
-        div.onclick = () => focusNode(b.id); codeList.appendChild(div);
-      });
+      renderTraceList();
       document.getElementById("scrubber").max = blocks.length - 1;
       document.getElementById("searchBox").value = "";
       activeSet = null;
       computeCommunities();
-      enrichGraphMetrics();
-      analyzeStructuralMotifs();
       enrichGraphMetrics();
       analyzeStructuralMotifs();
       blocks.forEach(b => { const p = lenses.at(li).pos(b); b.x = b.tx = p.x; b.y = b.ty = p.y; b.z = b.tz = p.z; });
@@ -726,21 +797,21 @@
       };
     }
     document.getElementById("fileInput").onchange = e => {
-      const f = e.target.files.item(0); if (!f) return;
-      const r = new FileReader();
-      r.onload = ev => {
-        const txt = ev.target.result;
-        if (f.name.endsWith(".json")) loadProofData(JSON.parse(txt));
-        else if (f.name.endsWith(".md")) {
-          loadProofData(parseIndentedTextToGraph(txt, f.name));
-        } else {
-          const isLean = /^(theorem|lemma|def|import)\s/m.test(txt);
-          loadProofData(isLean ? parseLeanFile(txt, f.name) :
-            parseIndentedTextToGraph(txt, f.name));
-        }
-      };
-      r.readAsText(f);
-    };
+  const f = e.target.files.item(0); if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const txt = ev.target.result;
+    if (f.name.endsWith(".json")) loadProofData(JSON.parse(txt));
+    else if (f.name.endsWith(".md")) {
+      loadProofData(parseIndentedTextToGraph(txt, f.name));
+    } else {
+      const isLean = /^(theorem|lemma|def|import)\s/m.test(txt);
+      loadProofData(isLean ? parseLeanFile(txt, f.name) :
+        parseIndentedTextToGraph(txt, f.name));
+    }
+  };
+  r.readAsText(f);
+};
     document.getElementById("stressBtn").onclick = () => {
       const N = 350, nodes = Array.of(), domains = Array.of(0, 2.09, 4.19);
       const colors = Array.of("#f59e0b", "#38bdf8", "#a855f7", "#94a3b8");
@@ -800,12 +871,14 @@
       focusNode(cl.at(activeEchoPtr));
     };
     blocks.forEach(b => { const p=lenses.at(0).pos(b); b.x=b.tx=p.x; b.y=b.ty=p.y; b.z=b.tz=p.z; });
+    renderTraceList();
     selectStep(blocks.length - 1); document.getElementById("paperText").innerHTML = defaultPaper;
     function selectStep(i) {
+      const b = blocks.at(i);
+      if (!b) return;
       maxStep = i;
       document.getElementById("scrubber").value = i;
       document.getElementById("stepLabel").textContent = (i+1) + "/" + blocks.length;
-      const b = blocks.at(i);
       document.getElementById("infoTitle").textContent = b.name;
       document.getElementById("infoDesc").textContent = b.desc;
       document.getElementById("tacticBox").textContent = b.tactic;
